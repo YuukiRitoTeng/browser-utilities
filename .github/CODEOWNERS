@@ -1,0 +1,6 @@
+# Default ownership: repository maintainer reviews changes across the project.
+* @YuukiRitoTeng
+
+# Keep documentation and browser tooling under explicit ownership.
+/docs/ @YuukiRitoTeng
+/js/ @YuukiRitoTeng
