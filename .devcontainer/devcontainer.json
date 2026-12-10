@@ -19,5 +19,5 @@
     4173
   ],
   "postCreateCommand": "npm install",
-  "postStartCommand": "nohup npm run start -- --host 0.0.0.0 > /tmp/browser-workflow-checklist.log 2>&1 &"
+  "postStartCommand": "nohup npm run start > /tmp/browser-workflow-checklist.log 2>&1 &"
 }
