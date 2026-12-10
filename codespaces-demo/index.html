@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#111827" />
+    <title>Browser Workflow Checklist</title>
+    <style>
+      :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #0b1020; color: #edf2ff; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+      main { width: min(720px, 100%); border: 1px solid #29334c; border-radius: 22px; background: #121a2d; padding: 28px; box-shadow: 0 24px 80px #0006; }
+      .eyebrow { color: #8fa6d8; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; }
+      h1 { margin: 10px 0 8px; font-size: clamp(28px, 5vw, 42px); }
+      p { color: #aab7d1; line-height: 1.6; }
+      form { display: flex; gap: 10px; margin: 24px 0; }
+      input { flex: 1; min-width: 0; background: #0b1222; color: white; border: 1px solid #34415e; border-radius: 12px; padding: 13px 14px; font: inherit; }
+      button { border: 0; border-radius: 12px; padding: 12px 16px; background: #8bb5ff; color: #101a2e; font-weight: 700; cursor: pointer; }
+      ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+      li { display: flex; align-items: center; gap: 12px; padding: 13px; border-radius: 12px; background: #0c1426; border: 1px solid #26324a; }
+      li span { flex: 1; overflow-wrap: anywhere; }
+      li.done span { color: #74829e; text-decoration: line-through; }
+      li button { background: transparent; color: #9aabc9; padding: 4px 8px; }
+      .count { margin-top: 18px; font-size: 13px; color: #8fa6d8; }
+      @media (max-width: 520px) { main { padding: 20px; } form { flex-direction: column; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="eyebrow">Codespaces starter project</div>
+      <h1>Browser Workflow Checklist</h1>
+      <p>A tiny task tracker for repeatable browser workflows. Add a task, mark it complete, or remove it. Your list stays in this browser using local storage.</p>
+      <form id="task-form">
+        <input id="task-input" aria-label="New task" placeholder="Add a workflow task..." maxlength="120" required />
+        <button type="submit">Add task</button>
+      </form>
+      <ul id="tasks" aria-live="polite"></ul>
+      <div class="count" id="count"></div>
+    </main>
+    <script type="module">
+      const storageKey = "browser-workflow-checklist";
+      const form = document.querySelector("#task-form");
+      const input = document.querySelector("#task-input");
+      const list = document.querySelector("#tasks");
+      const count = document.querySelector("#count");
+      let tasks = JSON.parse(localStorage.getItem(storageKey) || "[]");
+
+      function save() {
+        localStorage.setItem(storageKey, JSON.stringify(tasks));
+        render();
+      }
+
+      function render() {
+        list.replaceChildren();
+        for (const task of tasks) {
+          const item = document.createElement("li");
+          if (task.done) item.classList.add("done");
+          const toggle = document.createElement("input");
+          toggle.type = "checkbox";
+          toggle.checked = task.done;
+          toggle.setAttribute("aria-label", "Mark task complete");
+          toggle.addEventListener("change", () => {
+            task.done = toggle.checked;
+            save();
+          });
+          const label = document.createElement("span");
+          label.textContent = task.text;
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.textContent = "Remove";
+          remove.addEventListener("click", () => {
+            tasks = tasks.filter((entry) => entry.id !== task.id);
+            save();
+          });
+          item.append(toggle, label, remove);
+          list.append(item);
+        }
+        const complete = tasks.filter((task) => task.done).length;
+        count.textContent = `${complete} of ${tasks.length} tasks completed`;
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        tasks.push({ id: crypto.randomUUID(), text, done: false });
+        input.value = "";
+        save();
+      });
+
+      render();
+    </script>
+  </body>
+</html>
