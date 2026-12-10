@@ -15,6 +15,9 @@
     }
   },
   "workspaceFolder": "/workspaces/browser-utilities/codespaces-demo",
-  "forwardPorts": [4173],
-  "postCreateCommand": "npm install"
+  "forwardPorts": [
+    4173
+  ],
+  "postCreateCommand": "npm install",
+  "postStartCommand": "nohup npm run start -- --host 0.0.0.0 > /tmp/browser-workflow-checklist.log 2>&1 &"
 }
