@@ -43,7 +43,12 @@
       const input = document.querySelector("#task-input");
       const list = document.querySelector("#tasks");
       const count = document.querySelector("#count");
-      let tasks = JSON.parse(localStorage.getItem(storageKey) || "[]");
+      const savedTasks = localStorage.getItem(storageKey);
+      let tasks = savedTasks ? JSON.parse(savedTasks) : [
+        { id: "sample-1", text: "Review Browser Utilities release notes", done: true },
+        { id: "sample-2", text: "Verify the course materials download flow", done: true },
+        { id: "sample-3", text: "Capture the Codespaces challenge evidence", done: false }
+      ];
 
       function save() {
         localStorage.setItem(storageKey, JSON.stringify(tasks));
