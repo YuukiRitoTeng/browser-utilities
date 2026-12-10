@@ -1,0 +1,23 @@
+{
+  "name": "Browser Utilities Development",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode"
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "files.insertFinalNewline": true,
+        "javascript.updateImportsOnFileMove.enabled": "always"
+      }
+    }
+  },
+  "workspaceFolder": "/workspaces/browser-utilities/codespaces-demo",
+  "forwardPorts": [
+    4173
+  ],
+  "postCreateCommand": "npm install",
+  "postStartCommand": "nohup npm run start > /tmp/browser-workflow-checklist.log 2>&1 &"
+}
