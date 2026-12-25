@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TG任务助手前台面板
 // @namespace    tg-task-monitor-ui
-// @version      3.4
+// @version      3.5
 // @updateURL    https://raw.githubusercontent.com/YuukiRitoTeng/browser-utilities/main/js/TG任务助手前台面板.js
 // @downloadURL  https://raw.githubusercontent.com/YuukiRitoTeng/browser-utilities/main/js/TG任务助手前台面板.js
 // @description  读取 TG任务状态后台扫描器 的共享结果，在 TG 页面右下角显示任务助手抽屉
@@ -3602,11 +3602,11 @@
     return ignoredTaskMap;
   }
 
-  function isDangerTask(task) {
+  function isDangerTask(task, now = new Date()) {
     if (task?.completed || task?.submitted) return false;
     if (task?.ended) return false;
 
-    const remainingMs = getTaskRemainingMs(task);
+    const remainingMs = getTaskRemainingMs(task, now);
 
     if (remainingMs !== null) {
       if (remainingMs <= 0) return false;
@@ -3616,15 +3616,36 @@
     return false;
   }
 
-  function taskPriority(task) {
-    if (isDangerTask(task)) return 1;
-    if (!task.completed && task.ended) return 2;
+  function taskPriority(task, now = new Date()) {
+    if (isDangerTask(task, now)) return 1;
+
+    const remainingMs = getTaskRemainingMs(task, now);
+    if (!task.completed && (task.ended || (remainingMs !== null && remainingMs <= 0))) return 2;
     if (!task.completed) return 3;
     return 5;
   }
 
-  function sortTasks(tasks) {
-    return [...tasks].sort((a, b) => taskPriority(a) - taskPriority(b));
+  function getTaskSortDeadlineMs(task, now) {
+    const deadline = getTaskDeadlineDate(task) || parseTaskDeadline(task);
+    if (deadline) return deadline.getTime();
+
+    const remainingMs = getTaskRemainingMs(task, now);
+    return remainingMs === null ? null : now.getTime() + remainingMs;
+  }
+
+  function compareTaskUrgency(a, b, now = new Date()) {
+    const priorityDelta = taskPriority(a, now) - taskPriority(b, now);
+    if (priorityDelta) return priorityDelta;
+
+    const aDeadline = getTaskSortDeadlineMs(a, now);
+    const bDeadline = getTaskSortDeadlineMs(b, now);
+    if (aDeadline === null) return bDeadline === null ? 0 : 1;
+    if (bDeadline === null) return -1;
+    return aDeadline - bDeadline;
+  }
+
+  function sortTasks(tasks, now = new Date()) {
+    return [...tasks].sort((a, b) => compareTaskUrgency(a, b, now));
   }
 
   function calculateSummaryFromTasks(tasks) {
@@ -6498,17 +6519,34 @@
   }
 
   function renderCourseGroups(groups, courseCollapseState, pinnedCourses) {
-    const sorted = groups.slice().sort((a, b) => {
-      const pinDelta = Number(Boolean(pinnedCourses?.[b.key])) - Number(Boolean(pinnedCourses?.[a.key]));
+    const now = new Date();
+    const sorted = groups.map((group, index) => ({
+      group,
+      index,
+      nextTask: sortTasks(group.tasks || [], now).find(task => !task.completed)
+    })).sort((a, b) => {
+      const pinDelta = Number(Boolean(pinnedCourses?.[b.group.key])) - Number(Boolean(pinnedCourses?.[a.group.key]));
       if (pinDelta) return pinDelta;
-      return String(a.courseName || "").localeCompare(String(b.courseName || ""), "zh-CN");
-    });
+
+      if (a.nextTask && b.nextTask) {
+        const urgencyDelta = compareTaskUrgency(a.nextTask, b.nextTask, now);
+        if (urgencyDelta) return urgencyDelta;
+      } else if (a.nextTask) {
+        return -1;
+      } else if (b.nextTask) {
+        return 1;
+      }
+
+      const nameDelta = String(a.group.courseName || "").localeCompare(String(b.group.courseName || ""), "zh-CN");
+      return nameDelta || a.index - b.index;
+    }).map(item => item.group);
+
     return sorted.map(group => {
       const collapsed = courseCollapseState[group.key] === true;
       const activeCount = group.tasks?.filter(task => !task.completed).length || 0;
       const dangerCount = group.tasks?.filter(isDangerTask).length || 0;
       const pinned = Boolean(pinnedCourses?.[group.key]);
-      const tasks = sortTasks(group.tasks || []);
+      const tasks = sortTasks(group.tasks || [], now);
       return `
         <section class="tg2-course-group ${collapsed ? "tg2-collapsed" : ""}" data-course-key="${escapeHtml(group.key)}">
           <div class="tg2-course-head">
