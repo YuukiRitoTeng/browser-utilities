@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TG任务助手前台面板
 // @namespace    tg-task-monitor-ui
-// @version      3.5
+// @version      3.6
 // @updateURL    https://raw.githubusercontent.com/YuukiRitoTeng/browser-utilities/main/js/TG任务助手前台面板.js
 // @downloadURL  https://raw.githubusercontent.com/YuukiRitoTeng/browser-utilities/main/js/TG任务助手前台面板.js
 // @description  读取 TG任务状态后台扫描器 的共享结果，在 TG 页面右下角显示任务助手抽屉
@@ -3224,8 +3224,11 @@
   }
 
   function getTaskRemainingMs(task, now = new Date()) {
-    const remainingMs = Number(task?.remainingMs ?? task?.raw?.remainingMs);
-    if (Number.isFinite(remainingMs)) return remainingMs;
+    const rawRemainingMs = task?.remainingMs ?? task?.raw?.remainingMs;
+    if (rawRemainingMs !== undefined && rawRemainingMs !== null && String(rawRemainingMs).trim() !== "") {
+      const remainingMs = Number(rawRemainingMs);
+      if (Number.isFinite(remainingMs)) return remainingMs;
+    }
 
     const deadline = getTaskDeadlineDate(task);
     if (deadline) return deadline.getTime() - now.getTime();
@@ -3616,26 +3619,28 @@
     return false;
   }
 
-  function taskPriority(task, now = new Date()) {
-    if (isDangerTask(task, now)) return 1;
-
-    const remainingMs = getTaskRemainingMs(task, now);
-    if (!task.completed && (task.ended || (remainingMs !== null && remainingMs <= 0))) return 2;
-    if (!task.completed) return 3;
-    return 5;
-  }
-
   function getTaskSortDeadlineMs(task, now) {
+    // Sort by the same deadline value shown on the card, so display and ordering cannot disagree.
+    const deadlineLabel = getTaskDeadlineLabel(task);
+    const displayedDate = parseCountdownDeadline(deadlineLabel);
+    if (displayedDate) return displayedDate.getTime();
+
+    const displayedRemainingMs = parseChineseRemainingToMs(deadlineLabel);
+    if (displayedRemainingMs !== null) return now.getTime() + displayedRemainingMs;
+
     const deadline = getTaskDeadlineDate(task) || parseTaskDeadline(task);
     if (deadline) return deadline.getTime();
 
     const remainingMs = getTaskRemainingMs(task, now);
-    return remainingMs === null ? null : now.getTime() + remainingMs;
+    if (remainingMs !== null) return now.getTime() + remainingMs;
+
+    return task?.ended ? Number.NEGATIVE_INFINITY : null;
   }
 
   function compareTaskUrgency(a, b, now = new Date()) {
-    const priorityDelta = taskPriority(a, now) - taskPriority(b, now);
-    if (priorityDelta) return priorityDelta;
+    const aCompleted = a?.completed === true || a?.submitted === true;
+    const bCompleted = b?.completed === true || b?.submitted === true;
+    if (aCompleted !== bCompleted) return aCompleted ? 1 : -1;
 
     const aDeadline = getTaskSortDeadlineMs(a, now);
     const bDeadline = getTaskSortDeadlineMs(b, now);
@@ -4021,7 +4026,7 @@
     const filteredByMonth = filterTasksByYearMonth(allTasks, state.filterYearMonth.year, state.filterYearMonth.month);
     const ignoredTaskMap = state.ignoredTaskMap || {};
     const ignoredKeys = new Set(Object.keys(ignoredTaskMap));
-    const activeTasks = filteredByMonth.filter(task => !ignoredKeys.has(getTaskKey(task)));
+    const activeTasks = sortTasks(filteredByMonth.filter(task => !ignoredKeys.has(getTaskKey(task))));
     const ignoredDisplayTasks = buildIgnoredDisplayTasks(allTasks, ignoredTaskMap);
     const stats = {
       ...calculateSummaryFromTasks(activeTasks),
@@ -4030,7 +4035,7 @@
     const visibleTasks = state.currentFilter === "ignored"
       ? ignoredDisplayTasks
       : applyCurrentFilter(activeTasks, state.currentFilter);
-    const dangerTasks = activeTasks.filter(isDangerTask);
+    const dangerTasks = sortTasks(activeTasks.filter(task => isDangerTask(task)));
     const groupedTasks = state.currentFilter === "all"
       ? activeTasks.filter(task => !isDangerTask(task))
       : state.currentFilter === "danger" || state.currentFilter === "ignored"
