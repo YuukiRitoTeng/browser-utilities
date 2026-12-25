@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TG任务助手前台面板
 // @namespace    tg-task-monitor-ui
-// @version      3.6
+// @version      3.7
 // @updateURL    https://raw.githubusercontent.com/YuukiRitoTeng/browser-utilities/main/js/TG任务助手前台面板.js
 // @downloadURL  https://raw.githubusercontent.com/YuukiRitoTeng/browser-utilities/main/js/TG任务助手前台面板.js
 // @description  读取 TG任务状态后台扫描器 的共享结果，在 TG 页面右下角显示任务助手抽屉
@@ -3223,7 +3223,12 @@
     return null;
   }
 
+  function normalizeTaskNow(now) {
+    return now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date();
+  }
+
   function getTaskRemainingMs(task, now = new Date()) {
+    now = normalizeTaskNow(now);
     const rawRemainingMs = task?.remainingMs ?? task?.raw?.remainingMs;
     if (rawRemainingMs !== undefined && rawRemainingMs !== null && String(rawRemainingMs).trim() !== "") {
       const remainingMs = Number(rawRemainingMs);
@@ -3606,6 +3611,7 @@
   }
 
   function isDangerTask(task, now = new Date()) {
+    now = normalizeTaskNow(now);
     if (task?.completed || task?.submitted) return false;
     if (task?.ended) return false;
 
@@ -3619,7 +3625,8 @@
     return false;
   }
 
-  function getTaskSortDeadlineMs(task, now) {
+  function getTaskSortDeadlineMs(task, now = new Date()) {
+    now = normalizeTaskNow(now);
     // Sort by the same deadline value shown on the card, so display and ordering cannot disagree.
     const deadlineLabel = getTaskDeadlineLabel(task);
     const displayedDate = parseCountdownDeadline(deadlineLabel);
@@ -3638,6 +3645,7 @@
   }
 
   function compareTaskUrgency(a, b, now = new Date()) {
+    now = normalizeTaskNow(now);
     const aCompleted = a?.completed === true || a?.submitted === true;
     const bCompleted = b?.completed === true || b?.submitted === true;
     if (aCompleted !== bCompleted) return aCompleted ? 1 : -1;
@@ -6549,7 +6557,7 @@
     return sorted.map(group => {
       const collapsed = courseCollapseState[group.key] === true;
       const activeCount = group.tasks?.filter(task => !task.completed).length || 0;
-      const dangerCount = group.tasks?.filter(isDangerTask).length || 0;
+      const dangerCount = group.tasks?.filter(task => isDangerTask(task)).length || 0;
       const pinned = Boolean(pinnedCourses?.[group.key]);
       const tasks = sortTasks(group.tasks || [], now);
       return `
